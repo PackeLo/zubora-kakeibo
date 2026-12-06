@@ -375,7 +375,7 @@ const incomeTotal = computed(() => daily.value.reduce((sum, day) => sum + day.in
 const expenseTotal = computed(() => daily.value.reduce((sum, day) => sum + day.expenseTotal, 0));
 const assetTotals = computed(() => {
   const totals = new Map<string, number>();
-  for (const asset of assets.value) if (asset.valuationMinor != null) {
+  for (const asset of filteredAssets.value) if (asset.valuationMinor != null) {
     const currency = asset.currency || "JPY";
     totals.set(currency, (totals.get(currency) ?? 0) + asset.valuationMinor);
   }
@@ -385,12 +385,16 @@ const assetTotals = computed(() => {
 const assetFilters = reactive({
   keyword: "",
   assetTypes: [] as string[],
-  ownerUserIds: [] as string[]
+  ownerUserIds: [] as string[],
+  excludedAssetTypes: [] as string[],
+  excludedOwnerUserIds: [] as string[]
 });
-const hasAssetFilters = computed(() => assetFilters.keyword.trim() !== "" || assetFilters.assetTypes.length > 0 || assetFilters.ownerUserIds.length > 0);
+const hasAssetFilters = computed(() => assetFilters.keyword.trim() !== "" || assetFilters.assetTypes.length > 0 || assetFilters.ownerUserIds.length > 0 || assetFilters.excludedAssetTypes.length > 0 || assetFilters.excludedOwnerUserIds.length > 0);
 const filteredAssets = computed(() => {
   const terms = assetFilters.keyword.trim().toLowerCase().split(/\s+/).filter(Boolean);
   return assets.value.filter((asset) => {
+    if (assetFilters.excludedAssetTypes.includes(asset.assetType)) return false;
+    if (asset.ownerUserId && assetFilters.excludedOwnerUserIds.includes(asset.ownerUserId)) return false;
     if (assetFilters.assetTypes.length > 0 && !assetFilters.assetTypes.includes(asset.assetType)) return false;
     if (assetFilters.ownerUserIds.length > 0 && !(asset.ownerUserId && assetFilters.ownerUserIds.includes(asset.ownerUserId))) return false;
     if (terms.length === 0) return true;
@@ -406,18 +410,28 @@ const filteredAssets = computed(() => {
     return terms.every((term) => haystack.includes(term));
   });
 });
+const assetExclusionSummary = computed(() => [
+  assetFilters.excludedAssetTypes.length ? `除外種別: ${assetFilters.excludedAssetTypes.map((type) => assetTypeNames[type] ?? type).join("、")}` : "",
+  assetFilters.excludedOwnerUserIds.length ? `除外所有者: ${assetFilters.excludedOwnerUserIds.map((id) => users.value.find((user) => user.id === id)?.displayName ?? "所有者").join("、")}` : ""
+].filter(Boolean).join("・"));
 const assetFilterSummary = computed(() => {
   if (!hasAssetFilters.value) return "すべての資産";
   const parts: string[] = [];
   if (assetFilters.keyword.trim()) parts.push(`キーワード「${assetFilters.keyword.trim()}」`);
   if (assetFilters.assetTypes.length) parts.push(`種別${assetFilters.assetTypes.length}件`);
   parts.push(...assetFilters.ownerUserIds.map((id) => users.value.find((user) => user.id === id)?.displayName ?? "所有者"));
+  if (assetExclusionSummary.value) parts.push(assetExclusionSummary.value);
   return parts.join("・");
 });
 function clearAssetFilters() {
   assetFilters.keyword = "";
   assetFilters.assetTypes = [];
   assetFilters.ownerUserIds = [];
+  clearAssetExclusions();
+}
+function clearAssetExclusions() {
+  assetFilters.excludedAssetTypes = [];
+  assetFilters.excludedOwnerUserIds = [];
 }
 const currentRange = computed(() => activeTab.value === "dashboard" ? periodRange(dashboardPeriod.value) : { from: filters.from, to: filters.to });
 const exclusionSummary = computed(() => [
@@ -939,6 +953,17 @@ async function run(task: () => Promise<void>) {
               <label>所有者<select v-model="assetFilters.ownerUserIds" name="assetFilterOwners" multiple><option v-for="user in users" :key="user.id" :value="user.id">{{ user.displayName }}</option></select></label>
             </div>
             <div class="exclusion-filters">
+              <p class="muted">選んだ種別、または所有者のどれかに該当する資産を、合計・一覧から除外するよ。</p>
+              <div class="exclusion-groups">
+                <fieldset class="exclusion-options"><legend>除外する種別</legend>
+                  <label v-for="[value, label] in Object.entries(assetTypeNames)" :key="value"><input v-model="assetFilters.excludedAssetTypes" type="checkbox" name="excludedAssetTypes" :value="value" /><span>{{ label }}</span></label>
+                </fieldset>
+                <fieldset class="exclusion-options"><legend>除外する所有者</legend>
+                  <label v-for="user in users" :key="user.id"><input v-model="assetFilters.excludedOwnerUserIds" type="checkbox" name="excludedAssetOwners" :value="user.id" /><span>{{ user.displayName }}</span></label>
+                  <p v-if="!users.length" class="muted">所有者がいないよ。</p>
+                </fieldset>
+              </div>
+              <button v-if="assetExclusionSummary" type="button" @click="clearAssetExclusions">除外条件を解除</button>
               <button v-if="hasAssetFilters" type="button" @click="clearAssetFilters">絞り込みを解除</button>
             </div>
           </template>
@@ -1228,7 +1253,7 @@ async function run(task: () => Promise<void>) {
       <section v-if="routeName === 'assets'" class="split">
         <section class="panel wide asset-totals" data-testid="asset-totals">
           <h2>登録資産の合計（目安）</h2>
-          <p class="muted">登録されている評価額の合計だよ。未登録分は含まれないよ。</p>
+          <p class="muted">{{ hasAssetFilters ? "検索・絞り込みに一致した資産の評価額の合計だよ。未登録分は含まれないよ。" : "登録されている評価額の合計だよ。未登録分は含まれないよ。" }}</p>
           <p v-if="assetTotals.length === 0">評価額の登録はまだないよ。</p>
           <div v-for="[currency, total] in assetTotals" :key="currency"><span>{{ currency }}</span><strong>{{ formatMoney(total, currency) }}</strong></div>
         </section>

@@ -180,6 +180,38 @@ describe("asset form screens", () => {
     wrapper.unmount();
   });
 
+  it("asset totals follow the search result and excluded types are removed from list and totals", async () => {
+    const { wrapper } = await mountAt("/assets");
+    const panel = wrapper.get('[data-testid="search-panel"]');
+    const totals = () => wrapper.get('[data-testid="asset-totals"]').text();
+    expect(totals()).toContain("185,000");
+    await wrapper.get('[name="assetSearch"]').setValue("日本");
+    await flushPromises();
+    expect(totals()).toContain("180,000");
+    expect(totals()).not.toContain("185,000");
+    expect(totals()).toContain("検索・絞り込みに一致した資産の評価額の合計");
+    await wrapper.get('[name="assetSearch"]').setValue("");
+    await flushPromises();
+    const stockExclude = wrapper.findAll('input[name="excludedAssetTypes"]').find((input) => (input.element as HTMLInputElement).value === "stock")!;
+    await stockExclude.setValue(true);
+    await flushPromises();
+    expect(wrapper.get(".asset-table").text()).toContain("普通預金");
+    expect(wrapper.get(".asset-table").text()).not.toContain("日本製鉄");
+    expect(totals()).toContain("5,000");
+    expect(totals()).not.toContain("180,000");
+    expect(panel.get("summary").text()).toContain("除外種別: 株式");
+    await buttonByText(wrapper, "除外条件を解除").trigger("click");
+    await flushPromises();
+    expect(wrapper.get(".asset-table").text()).toContain("日本製鉄");
+    expect(totals()).toContain("185,000");
+    const ownerExclude = wrapper.findAll('input[name="excludedAssetOwners"]').find((input) => (input.element as HTMLInputElement).value === "yuka")!;
+    await ownerExclude.setValue(true);
+    await flushPromises();
+    expect(wrapper.find(".asset-table").exists()).toBe(false);
+    expect(panel.get("summary").text()).toContain("除外所有者: ゆうか");
+    wrapper.unmount();
+  });
+
   it("an unknown asset id shows the not-found panel", async () => {
     const { wrapper, router } = await mountAt("/assets/asset_missing/edit");
     expect(router.currentRoute.value.path).toBe("/assets/asset_missing/edit");
