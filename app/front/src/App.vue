@@ -381,6 +381,31 @@ const assetTotals = computed(() => {
   }
   return [...totals].sort(([a], [b]) => a.localeCompare(b));
 });
+// 金融資産の検索語はURLクエリ（q）が正本。スペース区切りはAND検索にする。
+const assetSearchQuery = computed(() => queryString("q") ?? "");
+const filteredAssets = computed(() => {
+  const terms = assetSearchQuery.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (terms.length === 0) return assets.value;
+  return assets.value.filter((asset) => {
+    const haystack = [
+      asset.name,
+      assetTypeNames[asset.assetType] ?? "",
+      asset.assetType,
+      users.value.find((user) => user.id === asset.ownerUserId)?.displayName ?? "",
+      asset.quantityText ?? "",
+      asset.valuationNote ?? "",
+      asset.currency || "JPY"
+    ].join(" ").toLowerCase();
+    return terms.every((term) => haystack.includes(term));
+  });
+});
+function updateAssetSearch(value: string) {
+  const query = value.trim() ? { ...queryWithout("q"), q: value } : queryWithout("q");
+  void router.replace({ query });
+}
+function clearAssetSearch() {
+  updateAssetSearch("");
+}
 const currentRange = computed(() => activeTab.value === "dashboard" ? periodRange(dashboardPeriod.value) : { from: filters.from, to: filters.to });
 const exclusionSummary = computed(() => [
   filters.excludedCategoryIds.length ? `除外カテゴリ: ${filters.excludedCategoryIds.map(id => allCategories.value.find(category => category.id === id)?.name ?? id).join('、')}` : '',
@@ -1184,10 +1209,16 @@ async function run(task: () => Promise<void>) {
         </section>
         <section class="panel list-panel">
           <div class="detail-header"><h2>登録資産</h2><button type="button" class="primary" @click="router.push({ name: 'asset-new' })">新規登録</button></div>
-          <table class="asset-table">
+          <div class="asset-search">
+            <label class="asset-search-field">検索<input type="search" name="assetSearch" placeholder="資産名・種別・所有者・数量メモ・評価メモで検索" :value="assetSearchQuery" @input="updateAssetSearch(($event.target as HTMLInputElement).value)" /></label>
+            <button v-if="assetSearchQuery" type="button" class="small" @click="clearAssetSearch">クリア</button>
+            <span class="muted" data-testid="asset-search-count">{{ filteredAssets.length }}件 / 全{{ assets.length }}件</span>
+          </div>
+          <p v-if="filteredAssets.length === 0" class="muted" data-testid="asset-search-empty">{{ assetSearchQuery.trim() ? `「${assetSearchQuery.trim()}」に一致する資産はないよ。` : "登録資産はまだないよ。" }}</p>
+          <table v-else class="asset-table">
             <thead><tr><th>資産名</th><th>種別</th><th>所有者</th><th>評価額</th><th>操作</th></tr></thead>
             <tbody>
-              <tr v-for="asset in assets" :key="asset.id">
+              <tr v-for="asset in filteredAssets" :key="asset.id">
                 <td data-label="資産名">{{ asset.name }}</td>
                 <td data-label="種別">{{ assetTypeNames[asset.assetType] ?? asset.assetType }}</td>
                 <td data-label="所有者"><PersonName :name="users.find(user => user.id === asset.ownerUserId)?.displayName ?? '不明'" /></td>

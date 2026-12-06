@@ -11,12 +11,13 @@ const food = { id: "food", code: "food", name: "食費", kind: "expense", sortOr
 const salary = { id: "salary", code: "salary", name: "給与", kind: "income", sortOrder: 0, dedupeEnabled: true, isActive: true };
 const tagConvenience = { id: "tag_convenience", name: "コンビニ", isActive: true };
 const bankAsset = { id: "asset_bank", ownerUserId: "yuka", name: "普通預金", assetType: "bank_deposit", quantityText: "数量メモA", valuationMinor: 5000, currency: "JPY", valuationNote: "評価メモA", isActive: true };
+const stockAsset = { id: "asset_stock", ownerUserId: "yuka", name: "日本製鉄", assetType: "stock", quantityText: "600株", valuationMinor: 180000, currency: "JPY", valuationNote: "長期保有", isActive: true };
 
 function buildFetch() {
   let categories = [{ ...food }];
   let incomeCategories = [{ ...salary }];
   let tags = [{ ...tagConvenience }];
-  let assets = [{ ...bankAsset }];
+  let assets = [{ ...bankAsset }, { ...stockAsset }];
   const fetchMock = vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
     const url = new URL(String(input), "https://ui.example.test");
     const path = url.pathname;
@@ -135,6 +136,42 @@ describe("asset form screens", () => {
     expect(JSON.parse(String(patches[0][1]?.body))).toMatchObject({ name: "普通預金（改）" });
     expect(router.currentRoute.value.path).toBe("/assets");
     expect(wrapper.get(".asset-table").text()).toContain("普通預金（改）");
+    wrapper.unmount();
+  });
+
+  it("asset search filters by name, type and memo, supports AND terms, and clears", async () => {
+    const { wrapper, router } = await mountAt("/assets");
+    expect(wrapper.get('[data-testid="asset-search-count"]').text()).toBe("2件 / 全2件");
+    const search = wrapper.get('[name="assetSearch"]');
+    await search.setValue("日本");
+    await flushPromises();
+    expect(router.currentRoute.value.query.q).toBe("日本");
+    expect(wrapper.get(".asset-table").text()).toContain("日本製鉄");
+    expect(wrapper.get(".asset-table").text()).not.toContain("普通預金");
+    expect(wrapper.get('[data-testid="asset-search-count"]').text()).toBe("1件 / 全2件");
+    await search.setValue("株式 長期");
+    await flushPromises();
+    expect(wrapper.get(".asset-table").text()).toContain("日本製鉄");
+    await search.setValue("評価メモA");
+    await flushPromises();
+    expect(wrapper.get(".asset-table").text()).toContain("普通預金");
+    expect(wrapper.get(".asset-table").text()).not.toContain("日本製鉄");
+    await search.setValue("存在しない資産");
+    await flushPromises();
+    expect(wrapper.find(".asset-table").exists()).toBe(false);
+    expect(wrapper.get('[data-testid="asset-search-empty"]').text()).toContain("存在しない資産");
+    await buttonByText(wrapper, "クリア").trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.query.q).toBeUndefined();
+    expect(wrapper.get(".asset-table").text()).toContain("普通預金");
+    expect(wrapper.get(".asset-table").text()).toContain("日本製鉄");
+    wrapper.unmount();
+  });
+
+  it("asset search applies the q query on direct landing", async () => {
+    const { wrapper } = await mountAt("/assets?q=600株");
+    expect(wrapper.get(".asset-table").text()).toContain("日本製鉄");
+    expect(wrapper.get(".asset-table").text()).not.toContain("普通預金");
     wrapper.unmount();
   });
 
