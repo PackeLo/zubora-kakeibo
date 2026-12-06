@@ -139,39 +139,44 @@ describe("asset form screens", () => {
     wrapper.unmount();
   });
 
-  it("asset search filters by name, type and memo, supports AND terms, and clears", async () => {
-    const { wrapper, router } = await mountAt("/assets");
+  it("assets screen shows the dashboard-style search panel and filters by keyword, type and owner", async () => {
+    const { wrapper } = await mountAt("/assets");
+    const panel = wrapper.get('[data-testid="search-panel"]');
+    expect(panel.get("summary").text()).toContain("検索・絞り込み");
+    expect(panel.get("summary").text()).toContain("すべての資産");
     expect(wrapper.get('[data-testid="asset-search-count"]').text()).toBe("2件 / 全2件");
     const search = wrapper.get('[name="assetSearch"]');
     await search.setValue("日本");
     await flushPromises();
-    expect(router.currentRoute.value.query.q).toBe("日本");
     expect(wrapper.get(".asset-table").text()).toContain("日本製鉄");
     expect(wrapper.get(".asset-table").text()).not.toContain("普通預金");
     expect(wrapper.get('[data-testid="asset-search-count"]').text()).toBe("1件 / 全2件");
-    await search.setValue("株式 長期");
-    await flushPromises();
-    expect(wrapper.get(".asset-table").text()).toContain("日本製鉄");
-    await search.setValue("評価メモA");
+    expect(panel.get("summary").text()).toContain("キーワード「日本」");
+    await search.setValue("");
+    await wrapper.get('[name="assetFilterTypes"]').setValue(["bank_deposit"]);
     await flushPromises();
     expect(wrapper.get(".asset-table").text()).toContain("普通預金");
     expect(wrapper.get(".asset-table").text()).not.toContain("日本製鉄");
+    expect(panel.get("summary").text()).toContain("種別1件");
+    await wrapper.get('[name="assetFilterTypes"]').setValue([]);
+    await wrapper.get('[name="assetFilterOwners"]').setValue(["yuka"]);
+    await flushPromises();
+    expect(wrapper.get(".asset-table").text()).toContain("普通預金");
+    expect(wrapper.get(".asset-table").text()).toContain("日本製鉄");
+    expect(panel.get("summary").text()).toContain("ゆうか");
+    await search.setValue("株式 長期");
+    await flushPromises();
+    expect(wrapper.get(".asset-table").text()).toContain("日本製鉄");
+    expect(wrapper.get(".asset-table").text()).not.toContain("普通預金");
     await search.setValue("存在しない資産");
     await flushPromises();
     expect(wrapper.find(".asset-table").exists()).toBe(false);
-    expect(wrapper.get('[data-testid="asset-search-empty"]').text()).toContain("存在しない資産");
-    await buttonByText(wrapper, "クリア").trigger("click");
+    expect(wrapper.get('[data-testid="asset-search-empty"]').text()).toContain("条件に一致する資産はないよ");
+    await buttonByText(wrapper, "絞り込みを解除").trigger("click");
     await flushPromises();
-    expect(router.currentRoute.value.query.q).toBeUndefined();
+    expect(panel.get("summary").text()).toContain("すべての資産");
     expect(wrapper.get(".asset-table").text()).toContain("普通預金");
     expect(wrapper.get(".asset-table").text()).toContain("日本製鉄");
-    wrapper.unmount();
-  });
-
-  it("asset search applies the q query on direct landing", async () => {
-    const { wrapper } = await mountAt("/assets?q=600株");
-    expect(wrapper.get(".asset-table").text()).toContain("日本製鉄");
-    expect(wrapper.get(".asset-table").text()).not.toContain("普通預金");
     wrapper.unmount();
   });
 

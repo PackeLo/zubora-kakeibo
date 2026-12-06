@@ -381,12 +381,19 @@ const assetTotals = computed(() => {
   }
   return [...totals].sort(([a], [b]) => a.localeCompare(b));
 });
-// 金融資産の検索語はURLクエリ（q）が正本。スペース区切りはAND検索にする。
-const assetSearchQuery = computed(() => queryString("q") ?? "");
+// 金融資産の検索・絞り込みはダッシュボードと同じ形（assetFiltersが正本）。
+const assetFilters = reactive({
+  keyword: "",
+  assetTypes: [] as string[],
+  ownerUserIds: [] as string[]
+});
+const hasAssetFilters = computed(() => assetFilters.keyword.trim() !== "" || assetFilters.assetTypes.length > 0 || assetFilters.ownerUserIds.length > 0);
 const filteredAssets = computed(() => {
-  const terms = assetSearchQuery.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  if (terms.length === 0) return assets.value;
+  const terms = assetFilters.keyword.trim().toLowerCase().split(/\s+/).filter(Boolean);
   return assets.value.filter((asset) => {
+    if (assetFilters.assetTypes.length > 0 && !assetFilters.assetTypes.includes(asset.assetType)) return false;
+    if (assetFilters.ownerUserIds.length > 0 && !(asset.ownerUserId && assetFilters.ownerUserIds.includes(asset.ownerUserId))) return false;
+    if (terms.length === 0) return true;
     const haystack = [
       asset.name,
       assetTypeNames[asset.assetType] ?? "",
@@ -399,12 +406,18 @@ const filteredAssets = computed(() => {
     return terms.every((term) => haystack.includes(term));
   });
 });
-function updateAssetSearch(value: string) {
-  const query = value.trim() ? { ...queryWithout("q"), q: value } : queryWithout("q");
-  void router.replace({ query });
-}
-function clearAssetSearch() {
-  updateAssetSearch("");
+const assetFilterSummary = computed(() => {
+  if (!hasAssetFilters.value) return "すべての資産";
+  const parts: string[] = [];
+  if (assetFilters.keyword.trim()) parts.push(`キーワード「${assetFilters.keyword.trim()}」`);
+  if (assetFilters.assetTypes.length) parts.push(`種別${assetFilters.assetTypes.length}件`);
+  parts.push(...assetFilters.ownerUserIds.map((id) => users.value.find((user) => user.id === id)?.displayName ?? "所有者"));
+  return parts.join("・");
+});
+function clearAssetFilters() {
+  assetFilters.keyword = "";
+  assetFilters.assetTypes = [];
+  assetFilters.ownerUserIds = [];
 }
 const currentRange = computed(() => activeTab.value === "dashboard" ? periodRange(dashboardPeriod.value) : { from: filters.from, to: filters.to });
 const exclusionSummary = computed(() => [
@@ -917,8 +930,19 @@ async function run(task: () => Promise<void>) {
 
     <main class="main">
       <header v-if="!isFocused" class="topbar">
-        <details v-if="activeTab === 'dashboard' || activeTab === 'entries' || activeTab === 'receipts'" class="search-panel" data-testid="search-panel">
-          <summary><strong>検索・絞り込み</strong><span>{{ filterSummary }}</span></summary>
+        <details v-if="activeTab === 'dashboard' || activeTab === 'entries' || activeTab === 'receipts' || activeTab === 'assets'" class="search-panel" data-testid="search-panel">
+          <summary><strong>検索・絞り込み</strong><span>{{ activeTab === 'assets' ? assetFilterSummary : filterSummary }}</span></summary>
+          <template v-if="activeTab === 'assets'">
+            <div class="filters">
+              <label>キーワード<input v-model="assetFilters.keyword" name="assetSearch" type="search" placeholder="資産名・数量メモ・評価メモ" /></label>
+              <label>種別<select v-model="assetFilters.assetTypes" name="assetFilterTypes" multiple><option v-for="[value, label] in Object.entries(assetTypeNames)" :key="value" :value="value">{{ label }}</option></select></label>
+              <label>所有者<select v-model="assetFilters.ownerUserIds" name="assetFilterOwners" multiple><option v-for="user in users" :key="user.id" :value="user.id">{{ user.displayName }}</option></select></label>
+            </div>
+            <div class="exclusion-filters">
+              <button v-if="hasAssetFilters" type="button" @click="clearAssetFilters">絞り込みを解除</button>
+            </div>
+          </template>
+          <template v-else>
           <div class="filters">
             <label v-if="activeTab !== 'receipts'">種別<select v-model="filters.type" name="filterType" @change="refreshFromFilters"><option value="all">収入と支出</option><option value="expense">支出</option><option value="income">収入</option></select></label>
             <span v-else class="filter-static">支出レシート</span>
@@ -946,6 +970,7 @@ async function run(task: () => Promise<void>) {
             </div>
             <button v-if="exclusionSummary" type="button" @click="clearExclusions">除外条件を解除</button>
           </div>
+          </template>
         </details>
         <button class="icon-button" title="再読み込み" @click="refreshAll">
           <RefreshCw :size="18" />
@@ -1209,12 +1234,8 @@ async function run(task: () => Promise<void>) {
         </section>
         <section class="panel list-panel">
           <div class="detail-header"><h2>登録資産</h2><button type="button" class="primary" @click="router.push({ name: 'asset-new' })">新規登録</button></div>
-          <div class="asset-search">
-            <label class="asset-search-field">検索<input type="search" name="assetSearch" placeholder="資産名・種別・所有者・数量メモ・評価メモで検索" :value="assetSearchQuery" @input="updateAssetSearch(($event.target as HTMLInputElement).value)" /></label>
-            <button v-if="assetSearchQuery" type="button" class="small" @click="clearAssetSearch">クリア</button>
-            <span class="muted" data-testid="asset-search-count">{{ filteredAssets.length }}件 / 全{{ assets.length }}件</span>
-          </div>
-          <p v-if="filteredAssets.length === 0" class="muted" data-testid="asset-search-empty">{{ assetSearchQuery.trim() ? `「${assetSearchQuery.trim()}」に一致する資産はないよ。` : "登録資産はまだないよ。" }}</p>
+          <p class="muted" data-testid="asset-search-count">{{ filteredAssets.length }}件 / 全{{ assets.length }}件</p>
+          <p v-if="filteredAssets.length === 0" class="muted" data-testid="asset-search-empty">{{ hasAssetFilters ? "検索・絞り込みの条件に一致する資産はないよ。" : "登録資産はまだないよ。" }}</p>
           <table v-else class="asset-table">
             <thead><tr><th>資産名</th><th>種別</th><th>所有者</th><th>評価額</th><th>操作</th></tr></thead>
             <tbody>
