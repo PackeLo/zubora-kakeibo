@@ -8,7 +8,7 @@
         "com.openai": {
           "auth": {
             "type": "oauth",
-            "baseScopes": ["kakeibo:read", "kakeibo:import", "kakeibo:assets:write", "offline_access"]
+            "baseScopes": ["kakeibo:read", "kakeibo:import", "kakeibo:assets:write", "kakeibo:tsumitate:write", "offline_access"]
           }
         }
       }

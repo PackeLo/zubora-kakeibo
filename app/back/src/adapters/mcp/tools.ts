@@ -17,6 +17,12 @@ import {
 } from "../contracts/entrySources";
 import { summaryFiltersSchema, insightEntriesSchema } from "../contracts/insights";
 import { entryUpdateSchema, ledgerEntryResultSchema } from "../contracts/entries";
+import {
+  tsumitateEntrySchema, tsumitateListResultSchema, tsumitateListSchema, tsumitateRange,
+  tsumitateSummaryResultSchema, tsumitateSummarySchema, tsumitateUpsertSchema,
+  tsumitatePlanCreateSchema, tsumitatePlanEndSchema, tsumitatePlanListResultSchema,
+  tsumitatePlanListSchema, tsumitatePlanSchema, tsumitateStatementSchema
+} from "../contracts/tsumitate";
 
 const idSchema = z.object({ id: z.string().min(1) });
 const listSchema = z.object({ includeInactive: z.boolean().default(false) });
@@ -48,11 +54,12 @@ export function createToolServer(useCases: KakeiboUseCases, actor: Actor, scopes
   const drafts: KakeiboScope = "kakeibo:drafts:write";
   const posting: KakeiboScope = "kakeibo:entries:post";
   const editing: KakeiboScope = "kakeibo:entries:write";
+  const tsumitateWrite: KakeiboScope = "kakeibo:tsumitate:write";
 
-  function config(description: string, scope: KakeiboScope, destructive = false) {
+  function config(description: string, scope: KakeiboScope, destructive = false, idempotent = scope === read || scope === tsumitateWrite) {
     return {
       description,
-      annotations: { readOnlyHint: scope === read, destructiveHint: destructive, idempotentHint: scope === read, openWorldHint: false },
+      annotations: { readOnlyHint: scope === read, destructiveHint: destructive, idempotentHint: idempotent, openWorldHint: false },
       scopeChallenge: requireScopes(scope),
       _meta: { securitySchemes: [{ type: "oauth2", scopes: [scope] }] }
     };
@@ -197,5 +204,39 @@ export function createToolServer(useCases: KakeiboUseCases, actor: Actor, scopes
     ...config("指定IDの金融資産を無効化して有効な資産一覧から外す。物理削除しない。対象名・IDを提示し、削除の同意を得てから呼ぶ。", assets, true),
     inputSchema: idSchema, outputSchema: financialAssetResultSchema
   }, ({ id }) => invoke(assets, () => useCases.deleteFinancialAsset(id, actor)));
+  server.registerTool("listTsumitate", {
+    ...config("指定月または両端を含む期間の積立を取得する。既定で確定と候補の両方を返す。statusで絞り込める。", read),
+    inputSchema: tsumitateListSchema, outputSchema: tsumitateListResultSchema
+  }, (period) => invoke(read, () => useCases.listTsumitate(tsumitateRange(period), period.status)));
+
+  server.registerTool("getMonthlyTsumitateSummary", {
+    ...config("指定月または両端を含む期間の積立を月別・種別別・銘柄別・通貨別に集計する。既定は確定分。status=candidateで候補分を集計する。", read),
+    inputSchema: tsumitateSummarySchema, outputSchema: tsumitateSummaryResultSchema
+  }, (period) => invoke(read, () => useCases.summarizeTsumitate(tsumitateRange(period), period.status)));
+
+  server.registerTool("upsertTsumitate", {
+    ...config("見回りで検知した積立1件を登録・更新する。同じ取引には同じdedupeKeyを使う。金額は正の最小通貨単位の整数。繰り返し推定はcandidateで登録する。確定分は候補の再取り込みで変更されない。", tsumitateWrite),
+    inputSchema: tsumitateUpsertSchema, outputSchema: tsumitateEntrySchema
+  }, (entry) => invoke(tsumitateWrite, () => useCases.upsertTsumitate(entry)));
+
+  server.registerTool("createTsumitatePlan", {
+    ...config("本人が開始を伝えた積立プランを家族共有で登録する。銘柄名またはコード、開始月、申告された周期を渡す。金額は任意。応答が不明な場合は再登録前に一覧を確認する。", tsumitateWrite, false, false),
+    inputSchema: tsumitatePlanCreateSchema, outputSchema: tsumitatePlanSchema
+  }, (plan) => invoke(tsumitateWrite, () => useCases.createTsumitatePlan(plan)));
+
+  server.registerTool("listTsumitatePlans", {
+    ...config("家族共有の積立プランを取得する。statusを省略すると有効・終了済みの両方を返す。", read),
+    inputSchema: tsumitatePlanListSchema, outputSchema: tsumitatePlanListResultSchema
+  }, ({ status }) => invoke(read, () => useCases.listTsumitatePlans(status)));
+
+  server.registerTool("endTsumitatePlan", {
+    ...config("本人が終了を伝えた積立プランを終了する。一覧で対象IDを確認し、終了月を指定する。保存済みの買付履歴は保持される。", tsumitateWrite, true),
+    inputSchema: tsumitatePlanEndSchema, outputSchema: tsumitatePlanSchema
+  }, ({ id, endMonth }) => invoke(tsumitateWrite, () => useCases.endTsumitatePlan(id, endMonth)));
+
+  server.registerTool("recordTsumitatePurchases", {
+    ...config("見回りで取得した最大20件の明細を有効な宣言プラン・摘要マーカー・繰り返しと照合し、積立を登録して保存結果を返す。同じ取引には同じdedupeKeyを使う。", tsumitateWrite),
+    inputSchema: tsumitateStatementSchema, outputSchema: tsumitateListResultSchema
+  }, ({ records }) => invoke(tsumitateWrite, () => useCases.recordTsumitatePurchases(records)));
   return server;
 }

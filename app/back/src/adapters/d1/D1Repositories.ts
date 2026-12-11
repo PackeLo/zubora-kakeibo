@@ -35,6 +35,8 @@ import {
   userFromRow
 } from "./mappers";
 import { inClause, setClause } from "./sql";
+import { D1TsumitateRepository } from "./tsumitate";
+import { D1TsumitatePlanRepository } from "./tsumitatePlans";
 import type { ArchiveExport, ArchiveYear, DuplicateExclusion, EntryWithDetails, SourceType } from "../../domain/types";
 
 export class D1UnitOfWork implements UnitOfWork {
@@ -45,6 +47,8 @@ export class D1UnitOfWork implements UnitOfWork {
   entries: EntryRepository;
   receipts: ReceiptRepository;
   financialAssets: FinancialAssetRepository;
+  tsumitate: D1TsumitateRepository;
+  tsumitatePlans: D1TsumitatePlanRepository;
   duplicates: DuplicateRepository;
   summaries: SummaryRepository;
   archives: ArchiveRepository;
@@ -57,6 +61,8 @@ export class D1UnitOfWork implements UnitOfWork {
     this.entries = new D1EntryRepository(db, this.taxonomy, this.entrySources, this.entrySourceItems);
     this.receipts = new D1ReceiptRepository(db, this.entries);
     this.financialAssets = new D1FinancialAssetRepository(db);
+    this.tsumitate = new D1TsumitateRepository(db);
+    this.tsumitatePlans = new D1TsumitatePlanRepository(db);
     this.duplicates = new D1DuplicateRepository(db);
     this.summaries = new D1SummaryRepository(db);
     this.archives = new D1ArchiveRepository(db);

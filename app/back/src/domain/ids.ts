@@ -7,6 +7,8 @@ export type IdPrefix =
   | "ent"
   | "rct"
   | "fa"
+  | "tsu"
+  | "tsp"
   | "dex"
   | "arch"
   | "aexp";

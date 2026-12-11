@@ -3335,6 +3335,1222 @@
         "idempotentHint": false,
         "openWorldHint": false
       }
+    },
+    {
+      "name": "listTsumitate",
+      "description": "指定月または両端を含む期間の積立を取得する。既定で確定と候補の両方を返す。statusで絞り込める。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "description": "対象月（YYYY-MM）。またはfromとtoの両方を指定する。",
+            "type": "string",
+            "pattern": "^[1-9]\\d{3}-(0[1-9]|1[0-2])$"
+          },
+          "from": {
+            "description": "期間の開始日（YYYY-MM-DD、当日を含む）。",
+            "type": "string",
+            "allOf": [
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              {
+                "pattern": "^[1-9]"
+              }
+            ]
+          },
+          "to": {
+            "description": "期間の終了日（YYYY-MM-DD、当日を含む）。",
+            "type": "string",
+            "allOf": [
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              {
+                "pattern": "^[1-9]"
+              }
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "confirmed",
+              "candidate"
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "allOf": [
+                    {
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    {
+                      "pattern": "^[1-9]"
+                    }
+                  ]
+                },
+                "kind": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "amount": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "currency": {
+                  "type": "string",
+                  "pattern": "^[A-Z]{3}$"
+                },
+                "source": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sourceRef": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "detection": {
+                  "type": "string",
+                  "enum": [
+                    "explicit",
+                    "recurring_inferred",
+                    "declared_plan"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "confirmed",
+                    "candidate"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "dedupeKey": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512,
+                  "description": "同じ取引に繰り返し使う取得元・口座・取引ID等からなる一意キー。"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "month": {
+                  "type": "string",
+                  "pattern": "^[1-9]\\d{3}-(0[1-9]|1[0-2])$"
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "updatedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                }
+              },
+              "required": [
+                "date",
+                "kind",
+                "name",
+                "amount",
+                "currency",
+                "source",
+                "sourceRef",
+                "detection",
+                "status",
+                "note",
+                "dedupeKey",
+                "id",
+                "month",
+                "createdAt",
+                "updatedAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "getMonthlyTsumitateSummary",
+      "description": "指定月または両端を含む期間の積立を月別・種別別・銘柄別・通貨別に集計する。既定は確定分。status=candidateで候補分を集計する。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "description": "対象月（YYYY-MM）。またはfromとtoの両方を指定する。",
+            "type": "string",
+            "pattern": "^[1-9]\\d{3}-(0[1-9]|1[0-2])$"
+          },
+          "from": {
+            "description": "期間の開始日（YYYY-MM-DD、当日を含む）。",
+            "type": "string",
+            "allOf": [
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              {
+                "pattern": "^[1-9]"
+              }
+            ]
+          },
+          "to": {
+            "description": "期間の終了日（YYYY-MM-DD、当日を含む）。",
+            "type": "string",
+            "allOf": [
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              {
+                "pattern": "^[1-9]"
+              }
+            ]
+          },
+          "status": {
+            "default": "confirmed",
+            "type": "string",
+            "enum": [
+              "confirmed",
+              "candidate"
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "confirmed",
+              "candidate"
+            ]
+          },
+          "kindTotals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "month": {
+                  "type": "string",
+                  "pattern": "^[1-9]\\d{3}-(0[1-9]|1[0-2])$"
+                },
+                "kind": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "currency": {
+                  "type": "string",
+                  "pattern": "^[A-Z]{3}$"
+                },
+                "amount": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "count": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "month",
+                "kind",
+                "currency",
+                "amount",
+                "count"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "nameTotals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "month": {
+                  "type": "string",
+                  "pattern": "^[1-9]\\d{3}-(0[1-9]|1[0-2])$"
+                },
+                "kind": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "currency": {
+                  "type": "string",
+                  "pattern": "^[A-Z]{3}$"
+                },
+                "amount": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "count": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "month",
+                "kind",
+                "currency",
+                "amount",
+                "count",
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "status",
+          "kindTotals",
+          "nameTotals"
+        ],
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "upsertTsumitate",
+      "description": "見回りで検知した積立1件を登録・更新する。同じ取引には同じdedupeKeyを使う。金額は正の最小通貨単位の整数。繰り返し推定はcandidateで登録する。確定分は候補の再取り込みで変更されない。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "allOf": [
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              {
+                "pattern": "^[1-9]"
+              }
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "amount": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "currency": {
+            "default": "JPY",
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sourceRef": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "detection": {
+            "type": "string",
+            "enum": [
+              "explicit",
+              "recurring_inferred",
+              "declared_plan"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "confirmed",
+              "candidate"
+            ]
+          },
+          "note": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dedupeKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "description": "同じ取引に繰り返し使う取得元・口座・取引ID等からなる一意キー。"
+          },
+          "month": {
+            "description": "所属月。省略可。指定時はdateの月と一致させる。",
+            "type": "string",
+            "pattern": "^[1-9]\\d{3}-(0[1-9]|1[0-2])$"
+          }
+        },
+        "required": [
+          "date",
+          "kind",
+          "name",
+          "amount",
+          "source",
+          "detection",
+          "status",
+          "dedupeKey"
+        ],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "allOf": [
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              {
+                "pattern": "^[1-9]"
+              }
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "amount": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sourceRef": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "detection": {
+            "type": "string",
+            "enum": [
+              "explicit",
+              "recurring_inferred",
+              "declared_plan"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "confirmed",
+              "candidate"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dedupeKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "description": "同じ取引に繰り返し使う取得元・口座・取引ID等からなる一意キー。"
+          },
+          "id": {
+            "type": "string"
+          },
+          "month": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{3}-(0[1-9]|1[0-2])$"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "date",
+          "kind",
+          "name",
+          "amount",
+          "currency",
+          "source",
+          "sourceRef",
+          "detection",
+          "status",
+          "note",
+          "dedupeKey",
+          "id",
+          "month",
+          "createdAt",
+          "updatedAt"
+        ],
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "createTsumitatePlan",
+      "description": "本人が開始を伝えた積立プランを家族共有で登録する。銘柄名またはコード、開始月、申告された周期を渡す。金額は任意。応答が不明な場合は再登録前に一覧を確認する。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "債券",
+              "投信",
+              "株式",
+              "金属",
+              "暗号資産",
+              "その他"
+            ]
+          },
+          "namePattern": {
+            "type": "string",
+            "minLength": 1,
+            "description": "明細の銘柄名・摘要に含まれる文字列、または銘柄コード。"
+          },
+          "cadence": {
+            "type": "string",
+            "minLength": 1,
+            "description": "本人が申告した周期のメモ。例: monthly、bimonthly、irregular。"
+          },
+          "expectedAmount": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "参考金額。通貨の最小単位で、変動する場合はnull。"
+          },
+          "startMonth": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{3}-(0[1-9]|1[0-2])$",
+            "description": "開始月（YYYY-MM、当月を含む）。"
+          },
+          "endMonth": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[1-9]\\d{3}-(0[1-9]|1[0-2])$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "予定終了月（YYYY-MM、当月を含む）。"
+          },
+          "note": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "namePattern",
+          "cadence",
+          "startMonth"
+        ],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "債券",
+              "投信",
+              "株式",
+              "金属",
+              "暗号資産",
+              "その他"
+            ]
+          },
+          "namePattern": {
+            "type": "string",
+            "minLength": 1,
+            "description": "明細の銘柄名・摘要に含まれる文字列、または銘柄コード。"
+          },
+          "cadence": {
+            "type": "string",
+            "minLength": 1,
+            "description": "本人が申告した周期のメモ。例: monthly、bimonthly、irregular。"
+          },
+          "expectedAmount": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "参考金額。通貨の最小単位で、変動する場合はnull。"
+          },
+          "startMonth": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{3}-(0[1-9]|1[0-2])$",
+            "description": "開始月（YYYY-MM、当月を含む）。"
+          },
+          "endMonth": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[1-9]\\d{3}-(0[1-9]|1[0-2])$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "予定終了月（YYYY-MM、当月を含む）。"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "ended"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "kind",
+          "namePattern",
+          "cadence",
+          "expectedAmount",
+          "startMonth",
+          "endMonth",
+          "note",
+          "id",
+          "status",
+          "createdAt",
+          "updatedAt"
+        ],
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "listTsumitatePlans",
+      "description": "家族共有の積立プランを取得する。statusを省略すると有効・終了済みの両方を返す。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "ended"
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "債券",
+                    "投信",
+                    "株式",
+                    "金属",
+                    "暗号資産",
+                    "その他"
+                  ]
+                },
+                "namePattern": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "明細の銘柄名・摘要に含まれる文字列、または銘柄コード。"
+                },
+                "cadence": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "本人が申告した周期のメモ。例: monthly、bimonthly、irregular。"
+                },
+                "expectedAmount": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "参考金額。通貨の最小単位で、変動する場合はnull。"
+                },
+                "startMonth": {
+                  "type": "string",
+                  "pattern": "^[1-9]\\d{3}-(0[1-9]|1[0-2])$",
+                  "description": "開始月（YYYY-MM、当月を含む）。"
+                },
+                "endMonth": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[1-9]\\d{3}-(0[1-9]|1[0-2])$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "予定終了月（YYYY-MM、当月を含む）。"
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "active",
+                    "ended"
+                  ]
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "updatedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                }
+              },
+              "required": [
+                "kind",
+                "namePattern",
+                "cadence",
+                "expectedAmount",
+                "startMonth",
+                "endMonth",
+                "note",
+                "id",
+                "status",
+                "createdAt",
+                "updatedAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "endTsumitatePlan",
+      "description": "本人が終了を伝えた積立プランを終了する。一覧で対象IDを確認し、終了月を指定する。保存済みの買付履歴は保持される。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "endMonth": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{3}-(0[1-9]|1[0-2])$",
+            "description": "終了月（YYYY-MM）。終了したプランは直ちに以後の照合対象から外れる。"
+          }
+        },
+        "required": [
+          "id",
+          "endMonth"
+        ],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "債券",
+              "投信",
+              "株式",
+              "金属",
+              "暗号資産",
+              "その他"
+            ]
+          },
+          "namePattern": {
+            "type": "string",
+            "minLength": 1,
+            "description": "明細の銘柄名・摘要に含まれる文字列、または銘柄コード。"
+          },
+          "cadence": {
+            "type": "string",
+            "minLength": 1,
+            "description": "本人が申告した周期のメモ。例: monthly、bimonthly、irregular。"
+          },
+          "expectedAmount": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "参考金額。通貨の最小単位で、変動する場合はnull。"
+          },
+          "startMonth": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{3}-(0[1-9]|1[0-2])$",
+            "description": "開始月（YYYY-MM、当月を含む）。"
+          },
+          "endMonth": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[1-9]\\d{3}-(0[1-9]|1[0-2])$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "予定終了月（YYYY-MM、当月を含む）。"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "ended"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "kind",
+          "namePattern",
+          "cadence",
+          "expectedAmount",
+          "startMonth",
+          "endMonth",
+          "note",
+          "id",
+          "status",
+          "createdAt",
+          "updatedAt"
+        ],
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "recordTsumitatePurchases",
+      "description": "見回りで取得した最大20件の明細を有効な宣言プラン・摘要マーカー・繰り返しと照合し、積立を登録して保存結果を返す。同じ取引には同じdedupeKeyを使う。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "records": {
+            "minItems": 1,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "allOf": [
+                    {
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    {
+                      "pattern": "^[1-9]"
+                    }
+                  ]
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "description": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "instrumentCode": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "accountSection": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "transactionType": {
+                  "description": "明細で買付と確認できた場合はpurchase、非買付はother。",
+                  "type": "string",
+                  "enum": [
+                    "purchase",
+                    "other"
+                  ]
+                },
+                "amount": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "通貨の最小単位の整数。正の買付金額が照合対象。"
+                },
+                "currency": {
+                  "type": "string",
+                  "pattern": "^[A-Z]{3}$"
+                },
+                "source": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sourceRef": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "note": {
+                  "default": null,
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "dedupeKey": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512,
+                  "description": "同じ取引に繰り返し使う取得元・口座・取引ID等からなる一意キー。"
+                }
+              },
+              "required": [
+                "date",
+                "accountSection",
+                "amount",
+                "source",
+                "dedupeKey"
+              ]
+            }
+          }
+        },
+        "required": [
+          "records"
+        ],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "allOf": [
+                    {
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    {
+                      "pattern": "^[1-9]"
+                    }
+                  ]
+                },
+                "kind": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "amount": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "currency": {
+                  "type": "string",
+                  "pattern": "^[A-Z]{3}$"
+                },
+                "source": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sourceRef": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "detection": {
+                  "type": "string",
+                  "enum": [
+                    "explicit",
+                    "recurring_inferred",
+                    "declared_plan"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "confirmed",
+                    "candidate"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "dedupeKey": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512,
+                  "description": "同じ取引に繰り返し使う取得元・口座・取引ID等からなる一意キー。"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "month": {
+                  "type": "string",
+                  "pattern": "^[1-9]\\d{3}-(0[1-9]|1[0-2])$"
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "updatedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                }
+              },
+              "required": [
+                "date",
+                "kind",
+                "name",
+                "amount",
+                "currency",
+                "source",
+                "sourceRef",
+                "detection",
+                "status",
+                "note",
+                "dedupeKey",
+                "id",
+                "month",
+                "createdAt",
+                "updatedAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
     }
   ]
 }

@@ -35,6 +35,14 @@ description: 家族の家計簿にレシートや入出金を取り込み、支�
 
 プラグイン更新後は新しいチャットで選び直す。既存チャットに古いツール一覧が残っているだけの可能性と、機能が実装されていない場合を区別する。
 
+## 積立
+
+対象月または日付範囲を指定し、個別記録は `listTsumitate`、合計は `getMonthlyTsumitateSummary` で確認する。月次サマリーの既定値は確定分。候補は `status: "candidate"` を渡し、確定分と分けて報告する。通貨別の金額を使う。
+
+本人が「債券積立を始めた」と伝えたら、銘柄名またはコード、開始月、申告された周期を確認し、`listTsumitatePlans` で登録済みか調べてから `createTsumitatePlan` で登録する。変動する金額は `expectedAmount` を省略するかnullにする。終了の連絡を受けたら一覧で対象IDを確認し、`endTsumitatePlan` に終了月を渡す。
+
+見回りでは取得した明細を最大20件ずつ `recordTsumitatePurchases` に渡し、保存結果を確認する。摘要で買付と分からない場合でも、約定区分で買付と確認できた明細には `transactionType: "purchase"` を付ける。債券は金額や間隔が変動するため本人の宣言プランを使う。確定済みの見回り結果を個別に取り込む場合は `upsertTsumitate` も使える。同じ取引には取得ファイルが変わっても同じ `dedupeKey` を使う。繰り返しだけから推定した買付は `detection: "recurring_inferred"` と `status: "candidate"` を指定する。
+
 ## 分類・金融資産の管理
 
 - 変更前に現在の分類を`getTaxonomy`、資産を`listFinancialAssets`で取得する。無効な項目も調べる場合は`includeInactive`を指定する。

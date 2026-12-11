@@ -6,6 +6,10 @@ import { AppError, validationError } from "../../application/errors";
 import { DomainValidationError } from "../../domain/errors";
 import { daysBetween } from "../../domain/dates";
 import { sourceItemFiltersSchema } from "../contracts/entrySources";
+import {
+  tsumitateListSchema, tsumitateRange, tsumitateSummarySchema,
+  tsumitatePlanCreateSchema, tsumitatePlanEndSchema, tsumitatePlanListSchema
+} from "../contracts/tsumitate";
 import { requireActionToken, requireAdmin, webActor } from "../auth/auth";
 import { createUseCases } from "../../worker/bootstrap";
 import {
@@ -107,6 +111,37 @@ export function createApiApp(factory: (env: Env) => UnitOfWork) {
   app.get("/api/action/insights/entries", async (c) => {
     await requireActionToken(c);
     return c.json({ items: await useCases(c).insightEntries(actionEntryFilters(c.req.query())) });
+  });
+
+  app.get("/api/action/tsumitate", async (c) => {
+    await requireActionToken(c);
+    const period = tsumitateListSchema.parse(c.req.query());
+    return c.json(await useCases(c).listTsumitate(tsumitateRange(period), period.status));
+  });
+
+  app.get("/api/action/tsumitate/monthly", async (c) => {
+    await requireActionToken(c);
+    const period = tsumitateSummarySchema.parse(c.req.query());
+    return c.json(await useCases(c).summarizeTsumitate(tsumitateRange(period), period.status));
+  });
+
+  app.get("/api/action/tsumitate/plans", async (c) => {
+    await requireActionToken(c);
+    const { status } = tsumitatePlanListSchema.parse(c.req.query());
+    return c.json(await useCases(c).listTsumitatePlans(status));
+  });
+
+  app.post("/api/action/tsumitate/plans", async (c) => {
+    await requireActionToken(c);
+    const body = await c.req.json().catch(() => validationError("JSON本文が不正です。"));
+    return c.json(await useCases(c).createTsumitatePlan(tsumitatePlanCreateSchema.parse(body)), 201);
+  });
+
+  app.post("/api/action/tsumitate/plans/:id/end", async (c) => {
+    await requireActionToken(c);
+    const body = await c.req.json().catch(() => validationError("JSON本文が不正です。"));
+    const { id, endMonth } = tsumitatePlanEndSchema.parse({ endMonth: body?.endMonth, id: c.req.param("id") });
+    return c.json(await useCases(c).endTsumitatePlan(id, endMonth));
   });
 
   app.get("/api/taxonomy", async (c) => c.json(await useCases(c).listTaxonomy(c.req.query("includeInactive") === "true")));

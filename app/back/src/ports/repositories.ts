@@ -1,3 +1,4 @@
+import type { TsumitateEntry, TsumitateNameTotal, TsumitatePlan, TsumitatePlanStatus, TsumitateRange, TsumitateStatus } from "../domain/tsumitate";
 import type {
   Actor,
   ArchiveExport,
@@ -110,6 +111,19 @@ export interface ReceiptRepository {
   deleteAllEmpty(): Promise<void>;
 }
 
+export interface TsumitateRepository {
+  list(range: TsumitateRange, status?: TsumitateStatus): Promise<TsumitateEntry[]>;
+  summarize(range: TsumitateRange, status: TsumitateStatus): Promise<TsumitateNameTotal[]>;
+  upsert(entry: TsumitateEntry): Promise<TsumitateEntry>;
+  upsertMany(entries: readonly TsumitateEntry[]): Promise<TsumitateEntry[]>;
+}
+
+export interface TsumitatePlanRepository {
+  create(plan: TsumitatePlan): Promise<TsumitatePlan>;
+  list(status?: TsumitatePlanStatus): Promise<TsumitatePlan[]>;
+  end(id: string, endMonth: string, now: string): Promise<TsumitatePlan | null>;
+}
+
 export interface FinancialAssetRepository {
   list(includeInactive?: boolean): Promise<FinancialAsset[]>;
   findById(id: string): Promise<FinancialAsset | null>;
@@ -192,6 +206,8 @@ export interface UnitOfWork {
   entries: EntryRepository;
   receipts: ReceiptRepository;
   financialAssets: FinancialAssetRepository;
+  tsumitate: TsumitateRepository;
+  tsumitatePlans: TsumitatePlanRepository;
   duplicates: DuplicateRepository;
   summaries: SummaryRepository;
   archives: ArchiveRepository;

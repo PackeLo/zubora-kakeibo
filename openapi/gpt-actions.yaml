@@ -197,12 +197,307 @@ paths:
       responses:
         "200":
           description: Limited entries
+  /api/action/tsumitate:
+    get:
+      operationId: listTsumitate
+      summary: List confirmed and candidate recurring investments
+      x-openai-isConsequential: false
+      parameters:
+        - in: query
+          name: month
+          description: Calendar month (YYYY-MM). Supply either month or both from and to.
+          schema:
+            type: string
+            pattern: '^[1-9][0-9]{3}-(0[1-9]|1[0-2])$'
+        - in: query
+          name: from
+          description: Inclusive start date. Supply with to.
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: to
+          description: Inclusive end date. Supply with from.
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: status
+          description: Omit to include both confirmed and candidate records.
+          schema:
+            type: string
+            enum: [confirmed, candidate]
+      responses:
+        "200":
+          description: Recurring investment records ordered by date, newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/TsumitateEntry"
+        "400":
+          description: Invalid month, date range or status.
+        "401":
+          description: Missing or invalid bearer token.
+  /api/action/tsumitate/monthly:
+    get:
+      operationId: getMonthlyTsumitateSummary
+      summary: Sum recurring investments by month, kind, instrument name and currency
+      x-openai-isConsequential: false
+      parameters:
+        - in: query
+          name: month
+          description: Calendar month (YYYY-MM). Supply either month or both from and to.
+          schema:
+            type: string
+            pattern: '^[1-9][0-9]{3}-(0[1-9]|1[0-2])$'
+        - in: query
+          name: from
+          description: Inclusive start date. Supply with to.
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: to
+          description: Inclusive end date. Supply with from.
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: status
+          description: Use candidate to summarize unconfirmed records separately.
+          schema:
+            type: string
+            enum: [confirmed, candidate]
+            default: confirmed
+      responses:
+        "200":
+          description: Totals for the requested status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TsumitateSummary"
+        "400":
+          description: Invalid month, date range or status.
+        "401":
+          description: Missing or invalid bearer token.
+  /api/action/tsumitate/plans:
+    get:
+      operationId: listTsumitatePlans
+      summary: List declared contribution plans
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [active, ended]
+      responses:
+        "200":
+          description: Matching plans
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/TsumitatePlan"
+        "400":
+          description: Invalid status.
+        "401":
+          description: Missing or invalid bearer token.
+    post:
+      operationId: createTsumitatePlan
+      summary: Register a contribution plan declared by the user
+      x-openai-isConsequential: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TsumitatePlanInput"
+      responses:
+        "201":
+          description: Created plan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TsumitatePlan"
+        "400":
+          description: Invalid plan input.
+        "401":
+          description: Missing or invalid bearer token.
+  /api/action/tsumitate/plans/{id}/end:
+    post:
+      operationId: endTsumitatePlan
+      summary: End a contribution plan
+      x-openai-isConsequential: true
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [endMonth]
+              properties:
+                endMonth:
+                  type: string
+                  pattern: '^[1-9][0-9]{3}-(0[1-9]|1[0-2])$'
+      responses:
+        "200":
+          description: Ended plan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TsumitatePlan"
+        "400":
+          description: Invalid end month.
+        "401":
+          description: Missing or invalid bearer token.
+        "404":
+          description: Plan not found.
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
   schemas:
+    TsumitatePlanInput:
+      type: object
+      required: [kind, namePattern, cadence, startMonth]
+      properties:
+        kind:
+          type: string
+          enum: [債券, 投信, 株式, 金属, 暗号資産, その他]
+        namePattern:
+          type: string
+          minLength: 1
+          description: Literal match against the security name or description, or a security code.
+        cadence:
+          type: string
+          minLength: 1
+          examples: [monthly, bimonthly, irregular]
+        expectedAmount:
+          type: [integer, "null"]
+          minimum: 1
+          maximum: 9007199254740991
+          description: Reference amount in minor currency units.
+        startMonth:
+          type: string
+          pattern: '^[1-9][0-9]{3}-(0[1-9]|1[0-2])$'
+        endMonth:
+          type: [string, "null"]
+          pattern: '^[1-9][0-9]{3}-(0[1-9]|1[0-2])$'
+        note:
+          type: [string, "null"]
+    TsumitatePlan:
+      allOf:
+        - $ref: "#/components/schemas/TsumitatePlanInput"
+        - type: object
+          required: [id, status, expectedAmount, endMonth, note, createdAt, updatedAt]
+          properties:
+            id:
+              type: string
+            status:
+              type: string
+              enum: [active, ended]
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
+    TsumitateEntry:
+      type: object
+      required: [id, month, date, kind, name, amount, currency, source, sourceRef, detection, status, note, dedupeKey, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+        month:
+          type: string
+          example: "2026-11"
+        date:
+          type: string
+          format: date
+        kind:
+          type: string
+        name:
+          type: string
+        amount:
+          type: integer
+          description: Amount in minor currency units (yen for JPY).
+        currency:
+          type: string
+        source:
+          type: string
+        sourceRef:
+          type: [string, "null"]
+        detection:
+          type: string
+          enum: [explicit, recurring_inferred, declared_plan]
+        status:
+          type: string
+          enum: [confirmed, candidate]
+        note:
+          type: [string, "null"]
+        dedupeKey:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    TsumitateKindTotal:
+      type: object
+      required: [month, kind, currency, amount, count]
+      properties:
+        month:
+          type: string
+        kind:
+          type: string
+        currency:
+          type: string
+        amount:
+          type: integer
+          description: Sum in minor currency units (yen for JPY).
+        count:
+          type: integer
+    TsumitateSummary:
+      type: object
+      required: [status, kindTotals, nameTotals]
+      properties:
+        status:
+          type: string
+          enum: [confirmed, candidate]
+        kindTotals:
+          type: array
+          items:
+            $ref: "#/components/schemas/TsumitateKindTotal"
+        nameTotals:
+          type: array
+          items:
+            allOf:
+              - $ref: "#/components/schemas/TsumitateKindTotal"
+              - type: object
+                required: [name]
+                properties:
+                  name:
+                    type: string
     TaxonomyResponse:
       type: object
       properties:

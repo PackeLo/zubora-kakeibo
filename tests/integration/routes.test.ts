@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApiApp } from "@back/adapters/http/app";
+import { tsumitatePlanSchema } from "@back/adapters/contracts/tsumitate";
 import { InMemoryUnitOfWork } from "@back/adapters/memory/InMemoryRepositories";
 import type { Env } from "@back/worker/bindings";
 import { accessFixture } from "../helpers/access";
@@ -20,6 +21,93 @@ function createTestApp() {
 }
 
 describe("routes", () => {
+  it("serves tsumitate lists and summaries only with the configured Actions token", async () => {
+    const { app, env, repos } = createTestApp();
+    const root = "https://app.example.test/api/action/tsumitate";
+    const headers = { Authorization: "Bearer token" };
+    for (const endpoint of [root, `${root}/monthly`]) {
+      const url = `${endpoint}?month=2026-11`;
+      expect((await app.request(url, {}, env)).status).toBe(401);
+      expect((await app.request(url, { headers: { Authorization: "Bearer wrong" } }, env)).status).toBe(401);
+      expect((await app.request(url, { headers }, { ...env, GPT_ACTION_TOKEN: undefined })).status).toBe(401);
+    }
+    const record = {
+      id: "tsu_test", month: "2026-11", date: "2026-11-10", kind: "投信", name: "ファンドA", amount: 24900,
+      currency: "JPY", source: "約定履歴", sourceRef: null, note: null, dedupeKey: "test:1", detection: "explicit",
+      status: "confirmed", createdAt: "2026-11-20T00:00:00Z", updatedAt: "2026-11-20T00:00:00Z"
+    } as const;
+    const candidate = { ...record, id: "tsu_test_2", date: "2026-11-30", status: "candidate", dedupeKey: "test:2", amount: 500 } as const;
+    await repos.tsumitate.upsert(record);
+    await repos.tsumitate.upsert(candidate);
+    const list = await app.request(`${root}?month=2026-11`, { headers }, env);
+    expect(list.status).toBe(200);
+    expect(await list.json()).toEqual({ items: [candidate, record] });
+    const summary = await app.request(`${root}/monthly?from=2026-11-10&to=2026-11-30`, { headers }, env);
+    expect(summary.status).toBe(200);
+    expect(await summary.json()).toMatchObject({
+      status: "confirmed", kindTotals: [{ month: "2026-11", kind: "投信", currency: "JPY", amount: 24900, count: 1 }],
+      nameTotals: [{ name: "ファンドA", amount: 24900 }]
+    });
+    const candidates = await app.request(`${root}/monthly?month=2026-11&status=candidate`, { headers }, env);
+    expect(await candidates.json()).toMatchObject({ status: "candidate", kindTotals: [{ amount: 500, count: 1 }] });
+  });
+
+  it("rejects ambiguous periods, reversed ranges, invalid calendar dates and invalid statuses for tsumitate", async () => {
+    const { app, env } = createTestApp();
+    const headers = { Authorization: "Bearer token" };
+    for (const query of [
+      "", "?month=2026-13", "?month=2026-11&from=2026-11-01&to=2026-11-30",
+      "?from=2026-02-29&to=2026-03-01", "?from=2026-11-30&to=2026-11-01",
+      "?from=2026-11-01", "?month=2026-11&status=pending"
+    ]) {
+      const result = await app.request(`https://app.example.test/api/action/tsumitate${query}`, { headers }, env);
+      expect(result.status, query).toBe(400);
+    }
+  });
+
+  it("manages household contribution plans with the Actions token", async () => {
+    const { app, env } = createTestApp();
+    const url = "https://app.example.test/api/action/tsumitate/plans";
+    const headers = { Authorization: "Bearer token", "Content-Type": "application/json" };
+    const input = { kind: "債券", namePattern: "米国国債", cadence: "都度購入", startMonth: "2026-08", note: "本人の申告" };
+    const created = await app.request(url, { method: "POST", headers, body: JSON.stringify(input) }, env);
+    expect(created.status).toBe(201);
+    const plan = tsumitatePlanSchema.parse(await created.json());
+    expect(plan).toMatchObject({ ...input, id: expect.stringMatching(/^tsp_/), status: "active", expectedAmount: null, endMonth: null });
+    expect(await (await app.request(`${url}?status=active`, { headers }, env)).json()).toEqual({ items: [plan] });
+    const endUrl = `${url}/${plan.id}/end`;
+    const end = (endMonth: string, at = endUrl) => app.request(at, {
+      method: "POST", headers, body: JSON.stringify({ endMonth })
+    }, env);
+    expect((await end("2026-07")).status).toBe(400);
+    expect((await end("2026-12", `${url}/missing/end`)).status).toBe(404);
+    const response = await end("2026-12");
+    expect(response.status).toBe(200);
+    const ended = await response.json();
+    expect(ended).toMatchObject({ id: plan.id, status: "ended", endMonth: "2026-12" });
+    expect(await (await app.request(url, { headers }, env)).json()).toEqual({ items: [ended] });
+    expect(await (await app.request(`${url}?status=active`, { headers }, env)).json()).toEqual({ items: [] });
+  });
+
+  it("rejects missing or invalid Actions credentials and malformed plan input", async () => {
+    const { app, env } = createTestApp();
+    const url = "https://app.example.test/api/action/tsumitate/plans";
+    for (const [path, method] of [[url, "GET"], [url, "POST"], [`${url}/missing/end`, "POST"]]) {
+      expect((await app.request(path, { method }, env)).status).toBe(401);
+      expect((await app.request(path, { method, headers: { Authorization: "Bearer wrong" } }, env)).status).toBe(401);
+    }
+    const headers = { Authorization: "Bearer token", "Content-Type": "application/json" };
+    const valid = { kind: "債券", namePattern: "米国国債", cadence: "bimonthly", startMonth: "2026-08" };
+    for (const body of ["{", ...[
+      { ...valid, namePattern: "  " }, { ...valid, kind: "不明" }, { ...valid, expectedAmount: 0 },
+      { ...valid, startMonth: "2026-13" }, { ...valid, endMonth: "2026-07" }
+    ].map((input) => JSON.stringify(input))]) {
+      expect((await app.request(url, { method: "POST", headers, body }, env)).status).toBe(400);
+    }
+    expect((await app.request(`${url}?status=pending`, { headers }, env)).status).toBe(400);
+    expect(await (await app.request(url, { headers }, env)).json()).toEqual({ items: [] });
+  });
+
   it("does not store malformed pending tag references", async () => {
     const { app, env } = createTestApp();
     const fixture = await accessFixture();

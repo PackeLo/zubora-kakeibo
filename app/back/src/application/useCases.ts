@@ -7,6 +7,10 @@ import { assertNullableAmount, assertPositiveAmount } from "../domain/money";
 import { canAutomaticallyPost, editPendingSourceItem } from "../domain/entrySourceItem";
 import { editLedgerEntry } from "../domain/entry";
 import { entryProfile, publicUser, type DisplayNames } from "./householdProfiles";
+import {
+  detectTsumitateRecords, type StatementRecord, type TsumitateEntry, type TsumitateKindTotal,
+  type TsumitatePlanInput, type TsumitatePlanStatus, type TsumitateRange, type TsumitateStatus
+} from "../domain/tsumitate";
 import type {
   Actor,
   ArchiveExport,
@@ -547,6 +551,58 @@ export class KakeiboUseCases {
       createdBy: actor.displayName,
       createdAt: nowIso()
     });
+  }
+
+  async listTsumitate(range: TsumitateRange, status?: TsumitateStatus) {
+    return { items: await this.repos.tsumitate.list(range, status) };
+  }
+
+  async summarizeTsumitate(range: TsumitateRange, status: TsumitateStatus) {
+    const nameTotals = await this.repos.tsumitate.summarize(range, status);
+    const kindTotals = new Map<string, TsumitateKindTotal>();
+    for (const { month, kind, currency, amount, count } of nameTotals) {
+      const key = JSON.stringify([month, kind, currency]);
+      const total = kindTotals.get(key) ?? { month, kind, currency, amount: 0, count: 0 };
+      total.amount += amount;
+      total.count += count;
+      kindTotals.set(key, total);
+    }
+    return { status, kindTotals: [...kindTotals.values()], nameTotals };
+  }
+
+  async upsertTsumitate(input: Omit<TsumitateEntry, "id" | "month" | "createdAt" | "updatedAt">) {
+    const now = nowIso();
+    return this.repos.tsumitate.upsert({
+      ...input, id: newId("tsu"), month: input.date.slice(0, 7), createdAt: now, updatedAt: now
+    });
+  }
+
+  async createTsumitatePlan(input: TsumitatePlanInput) {
+    const now = nowIso();
+    return this.repos.tsumitatePlans.create({
+      ...input, id: newId("tsp"), status: "active", createdAt: now, updatedAt: now
+    });
+  }
+
+  async listTsumitatePlans(status?: TsumitatePlanStatus) {
+    return { items: await this.repos.tsumitatePlans.list(status) };
+  }
+
+  async endTsumitatePlan(id: string, endMonth: string) {
+    const plan = await this.repos.tsumitatePlans.end(id, endMonth, nowIso());
+    if (!plan) notFound("積立プランが見つかりません。");
+    if (plan.status !== "ended") validationError("終了月は開始月以降を指定してください。");
+    return plan;
+  }
+
+  async recordTsumitatePurchases(records: readonly (StatementRecord & Pick<TsumitateEntry, "source" | "sourceRef" | "note" | "dedupeKey">)[]) {
+    const plans = await this.repos.tsumitatePlans.list("active");
+    const matches = detectTsumitateRecords(records, plans);
+    const now = nowIso();
+    const entries = matches.map(({ record: { source, sourceRef, note, dedupeKey }, candidate }) => ({
+      ...candidate, source, sourceRef, note, dedupeKey, id: newId("tsu"), createdAt: now, updatedAt: now
+    }));
+    return { items: await this.repos.tsumitate.upsertMany(entries) };
   }
 
   async listFinancialAssets(includeInactive = false) {

@@ -18,6 +18,8 @@ import type {
   UserRepository
 } from "../../ports/repositories";
 import { daysBetween, monthOf, nowIso } from "../../domain/dates";
+import { MemoryTsumitateRepository } from "./tsumitate";
+import { MemoryTsumitatePlanRepository } from "./tsumitatePlans";
 
 export class InMemoryUnitOfWork implements UnitOfWork {
   users = new MemoryUserRepository();
@@ -30,6 +32,8 @@ export class InMemoryUnitOfWork implements UnitOfWork {
   entrySourceItems = new MemoryEntrySourceItemRepository();
   duplicates = new MemoryDuplicateRepository();
   financialAssets = new MemoryFinancialAssetRepository();
+  tsumitate = new MemoryTsumitateRepository();
+  tsumitatePlans = new MemoryTsumitatePlanRepository();
   archives = new MemoryArchiveRepository();
   entries: MemoryEntryRepository;
   receipts: ReceiptRepository;

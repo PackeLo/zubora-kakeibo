@@ -49,7 +49,7 @@ describe("Sites household connection", () => {
   it("uses the existing household user for authenticated category, tag, asset and import operations through both MCP servers", async () => {
     const f = await fixture();
     expect((await f.call("server/discover")).result).toMatchObject({ supportedVersions: ["2026-07-28"] });
-    expect((await f.call("tools/list", {}, null)).result?.tools).toHaveLength(25);
+    expect((await f.call("tools/list", {}, null)).result?.tools).toHaveLength(32);
     const category = await f.tool("createCategory", { code: "sites-test", name: "接続テスト", kind: "expense" });
     expect(await f.tool("updateCategory", { id: category.id, name: "接続テスト変更" })).toMatchObject({ name: "接続テスト変更" });
     const tag = await f.tool("createTag", { name: "接続テストタグ" });
@@ -104,8 +104,34 @@ describe("Sites household connection", () => {
     const f = await fixture();
     const now = Math.floor(Date.now() / 1000);
     const client = await f.household.connect(await f.sign({ iat: now + 2, exp: now + 62 }));
-    try { expect((await client.listTools()).tools).toHaveLength(25); }
+    try { expect((await client.listTools()).tools).toHaveLength(32); }
     finally { await client.close(); }
+  });
+
+  it("advertises and forwards the tsumitate tools through the Sites connection", async () => {
+    const f = await fixture();
+    const { result } = await f.call("tools/list", {}, null);
+    expect(result?.tools?.map((tool) => tool.name)).toEqual(expect.arrayContaining([
+      "listTsumitate", "getMonthlyTsumitateSummary", "upsertTsumitate",
+      "createTsumitatePlan", "listTsumitatePlans", "endTsumitatePlan", "recordTsumitatePurchases"
+    ]));
+    const entry = await f.tool("upsertTsumitate", {
+      date: "2026-11-04", kind: "金", name: "金 定時定額買付金", amount: 10000, source: "SBI証券 入出金明細",
+      dedupeKey: "sites:gold:1", detection: "explicit", status: "confirmed"
+    });
+    expect(await f.tool("listTsumitate", { month: "2026-11" })).toEqual({ items: [entry] });
+    expect(await f.tool("getMonthlyTsumitateSummary", { month: "2026-11" })).toMatchObject({
+      status: "confirmed", kindTotals: [{ kind: "金", amount: 10000 }]
+    });
+    const plan = await f.tool("createTsumitatePlan", {
+      kind: "債券", namePattern: "米国国債", cadence: "bimonthly", startMonth: "2026-11"
+    });
+    expect(await f.tool("listTsumitatePlans", { status: "active" })).toEqual({ items: [plan] });
+    expect(await f.tool("recordTsumitatePurchases", { records: [{
+      date: "2026-11-04", name: "米国国債", accountSection: "外国債券", transactionType: "purchase", amount: 50000,
+      source: "証券約定履歴", dedupeKey: "sites:bond:1"
+    }] })).toMatchObject({ items: [{ detection: "declared_plan", status: "confirmed" }] });
+    expect(await f.tool("endTsumitatePlan", { id: plan.id, endMonth: "2026-11" })).toMatchObject({ status: "ended" });
   });
 
   it("requires Sites identity and a unique active household user instead of creating another user", async () => {

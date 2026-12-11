@@ -90,7 +90,7 @@ corepack pnpm typecheck
 corepack pnpm build
 ```
 
-Access JWT、OAuthのPKCE・同意・更新・失効、MCPクライアントを通した25ツール、権限境界、分類・資産管理、未確定明細の取得・訂正・確定・集計、95%の境界と不備時の保留、低信頼度の明示確定、pendingの削除と確定済みの削除拒否、同時確定・編集/削除競合、確定済みの編集と集計、画面での編集保存・キャンセル・エラー時の入力保持を検証する。通常の統合テストはメモリ上のリポジトリを使うため、D1/KVの確認は別途ローカルWorkerで行う。
+Access JWT、OAuthのPKCE・同意・更新・失効、MCPクライアントを通した32ツール、権限境界、分類・資産管理、宣言プランによる積立の検知・照会・冪等取り込み、未確定明細の取得・訂正・確定・集計、95%の境界と不備時の保留、低信頼度の明示確定、pendingの削除と確定済みの削除拒否、同時確定・編集/削除競合、確定済みの編集と集計、画面での編集保存・キャンセル・エラー時の入力保持を検証する。D1/KVのランタイム確認は別途ローカルWorkerで行う。
 
 ## 初回Cloudflareデプロイ
 
@@ -179,14 +179,14 @@ pnpm deploy
 1. 未ログインのブラウザでは管理画面にAccessログインが表示される。
 2. 許可した管理者メールでログインし、カテゴリとタグを作成できる。
 3. `/.well-known/oauth-authorization-server`と`/.well-known/oauth-protected-resource/mcp`が公開JSONを返す。`/mcp`は未認証・不正なトークンで401と`WWW-Authenticate`を返す。AccessのログインHTMLが返る場合はパス設定を修正する。
-4. ChatGPTでOAuth接続し、25ツールを確認する。テスト用レシート1件を取り込み、分類・タグを訂正して確定し、MCPと画面で集計の金額を照合する。確定後に同じIDの金額やタグを編集し、新規明細が増えず集計が変わることも確認する。低信頼度や不明タグは自動確定されないこと、裏取りした低信頼度の明示確定、pendingの削除と確定済みの削除拒否も確認する。
+4. ChatGPTでOAuth接続し、32ツールを確認する。テスト用レシート1件を取り込み、分類・タグを訂正して確定し、MCPと画面で集計の金額を照合する。確定後に同じIDの金額やタグを編集し、新規明細が増えず集計が変わることも確認する。低信頼度や不明タグは自動確定されないこと、裏取りした低信頼度の明示確定、pendingの削除と確定済みの削除拒否も確認する。
 5. 同じ明細のWeb・`confirmEntrySourceItem`での再確定は競合になる。`postEntrySourceItem`の成功後の再送は元の登録結果を返す。テスト用データは確認後に画面から削除する。
 
 ## ChatGPT MCPプラグインとの接続
 
 スマホ用にはSitesの非公開接続アプリを使う。接続サーバーのソースは`app/connection/`。Sitesが確認した本人情報から有効期間60秒の署名JWTを作り、既存Workerの`https://zubora-kakeibo.packagelockjson2525.workers.dev/mcp`へ接続する。家計データは既存D1に保存する。OpenAPIを貼り付ける方式ではない。
 
-1. `corepack pnpm build:connection`で既存の25ツール定義からカタログと接続サーバーを生成する。
+1. `corepack pnpm build:connection`でバックエンドのツール定義からカタログと接続サーバーを生成する。
 2. SitesにMCP capabilityを持つ所有者限定のSiteを作成し、署名秘密鍵をホスト用Secretへ登録する。具体的なランタイム設定は`app/connection/README.md`を参照する。
 3. Workerの`SITES_TOKEN_ISSUER`と`SITES_TOKEN_PUBLIC_JWK`に、そのSiteの正確なオリジンと公開鍵を設定する。Workerは署名、発行元、宛先、種類、鍵ID、有効期間、本人情報を検証する。
 4. Siteのソースを同期して所有者限定で公開し、Sitesが生成するプラグインをインストール・接続する。MCP設定入りZIPのアップロードはしない。
@@ -201,13 +201,14 @@ pnpm deploy
 
 | Scope | 権限 |
 |---|---|
-| `kakeibo:read` | 分類、ユーザー、資産、取り込み明細と集計の照会 |
+| `kakeibo:read` | 分類、ユーザー、資産、積立と積立プラン、取り込み明細と集計の照会 |
 | `kakeibo:drafts:write` | 確認待ち明細の編集・pendingの下書きの削除 |
 | `kakeibo:entries:post` | 信頼度95%超の自動確定・証跡で裏取りした内容の明示確定 |
 | `kakeibo:entries:write` | 確定済みの台帳明細を編集 |
 | `kakeibo:import` | 確認待ちの取り込み元と明細の作成 |
 | `kakeibo:taxonomy:write` | カテゴリ・タグの作成、編集、削除/無効化。管理者のみ |
 | `kakeibo:assets:write` | 家族共有の金融資産の作成、編集、無効化 |
+| `kakeibo:tsumitate:write` | 家族共有の積立の登録・更新とプランの登録・終了 |
 | `offline_access` | 接続の継続利用 |
 
 各ツールはスコープを検査し、分類変更では実行時点の管理者設定も確認する。許可ユーザーから外れたメールは既発行のMCPトークンでも拒否する。Accessの許可メールだけを削除してもOAuthの接続自体は残るため、利用停止時は`HOUSEHOLD_EMAILS`も更新する。接続のトークンは有効期間があり、更新・失効はOAuthライブラリが扱う。
@@ -218,7 +219,19 @@ pnpm deploy
 
 ### 旧Actionsからの切り替え
 
-MCPの受入確認までは旧`/api/action/*`と`GPT_ACTION_TOKEN`の設定が残る。新しい機能はMCP側に追加し、固定キーをプラグインへ渡さない。MCPの本番接続・スマホ・共有の確認後に旧ルート、OpenAPI、Secret宣言と登録済みSecretを撤去する。公開範囲を拡大して旧Actionsを併用する構成にはしない。
+MCPの受入確認までは旧`/api/action/*`と`GPT_ACTION_TOKEN`の設定が残る。積立の照会とプランの管理はMCPとActionsから利用できる。プラグインはOAuthまたはSitesの署名付き本人情報で接続する。旧ルート、OpenAPI、Secret宣言と登録済みSecretの撤去は、積立を含むActions利用者のMCP移行後に行う。
+
+## 積立 API
+
+`listTsumitate` と `getMonthlyTsumitateSummary` は `month`（YYYY-MM）、または両端を含む `from`・`to`（YYYY-MM-DD）で照会する。一覧は既定で確定と候補の両方を返し、月次サマリーは既定で確定分を返す。`status=candidate` で候補分を照会できる。サマリーは月・種別・通貨ごとの `kindTotals` と、さらに銘柄で分けた `nameTotals` を返す。Actionsでは同じ引数を `GET /api/action/tsumitate` と `GET /api/action/tsumitate/monthly` のクエリに渡す。認証は既存のBearerトークン。
+
+`upsertTsumitate` は見回り結果を1件ずつ保存する。`dedupeKey` は口座と取引を一意に特定する値を使う。見回り日やファイル名が変わっても、同じ取引には同じキーを使う。確定した記録を候補として再送すると、保存済みの確定記録を返す。金額はJPYなら円、ほかはその通貨の最小単位で渡す。
+
+本人が積立開始を伝えたら、`createTsumitatePlan` で種別、明細の銘柄名またはコードに対応する `namePattern`、申告された周期 `cadence`、開始月 `startMonth` を登録する。`expectedAmount`、`endMonth`、`note` は任意。`listTsumitatePlans` の `status` で有効・終了済みを絞れる。`endTsumitatePlan` に `id` と `endMonth` を渡すと、そのプランは以後の照合から外れ、保存済み買付は残る。Actionsでは `POST /api/action/tsumitate/plans`、`GET /api/action/tsumitate/plans`、`POST /api/action/tsumitate/plans/{id}/end` で同じ操作を行う。
+
+見回りでは `recordTsumitatePurchases` に取得した明細を最大20件ずつ渡す。取引日、銘柄名・摘要・銘柄コードのいずれか、口座のセクション、金額、取得元、安定した `dedupeKey` を指定する。約定履歴で買付と確認でき、摘要に買付と書かれていない明細は `transactionType: "purchase"` を付ける。銘柄名・摘要は全半角、空白、英字の大小を正規化して文字列照合し、コード用の `instrumentCode` とは正規化後の同一値を照合する。開始月から予定終了月まで（両端を含む）の有効プランに一致した買付を `declared_plan / confirmed` として保存する。周期・参考金額には照合条件を設けない。摘要の積立マーカーによる検知も利用できる。債券の手動買付は本人の宣言プランで追跡し、他の資産で同額の繰り返しから推定した買付は候補として保存する。
+
+試作DBをローカルD1に読み込むには、ローカルマイグレーション後に `bash scripts/import-local-tsumitate.sh /absolute/path/to/tsumitate.db` を実行する。元DBは読み取り専用で開く。生成SQLを確認するには第2引数に `--sql-only` を指定する。試作DBの取り込みには `legacy-tsumitate:sbi:<id>` を使うため、同じ取引を見回りで再取り込みする際は保存済みキーを再利用する。
 
 ## 分類・金融資産のAPI
 
