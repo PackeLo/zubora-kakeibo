@@ -1,4 +1,4 @@
-import { McpServer, requireScopes } from "@modelcontextprotocol/server";
+import { McpServer, type AuthInfo } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import type { Actor } from "../../domain/types";
 import { DomainValidationError } from "../../domain/errors";
@@ -56,17 +56,27 @@ export function createToolServer(useCases: KakeiboUseCases, actor: Actor, scopes
   const editing: KakeiboScope = "kakeibo:entries:write";
   const tsumitateWrite: KakeiboScope = "kakeibo:tsumitate:write";
 
+  function acceptedScopes(scope: KakeiboScope): readonly KakeiboScope[] {
+    return scope === tsumitateWrite ? [scope, editing] : [scope];
+  }
+
+  function hasAcceptedScope(scope: KakeiboScope, grantedScopes: readonly string[]): boolean {
+    return acceptedScopes(scope).some((accepted) => grantedScopes.includes(accepted));
+  }
+
   function config(description: string, scope: KakeiboScope, destructive = false, idempotent = scope === read || scope === tsumitateWrite) {
+    const alternatives = acceptedScopes(scope);
     return {
-      description,
+      description: alternatives.length > 1 ? `${description} ${alternatives.join(" または ")} のどちらかが必要。` : description,
       annotations: { readOnlyHint: scope === read, destructiveHint: destructive, idempotentHint: idempotent, openWorldHint: false },
-      scopeChallenge: requireScopes(scope),
-      _meta: { securitySchemes: [{ type: "oauth2", scopes: [scope] }] }
+      scopeChallenge: ({ authInfo }: { authInfo?: AuthInfo }) =>
+        authInfo && !hasAcceptedScope(scope, authInfo.scopes) ? { scopes: [scope] as const } : undefined,
+      _meta: { securitySchemes: alternatives.map((accepted) => ({ type: "oauth2", scopes: [accepted] })) }
     };
   }
 
   async function invoke(scope: KakeiboScope, operation: () => Promise<object>) {
-    if (!scopes.includes(scope)) {
+    if (!hasAcceptedScope(scope, scopes)) {
       return {
         isError: true,
         content: [{ type: "text" as const, text: "追加の接続許可が必要です。" }],

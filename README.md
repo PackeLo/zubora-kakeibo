@@ -204,12 +204,14 @@ pnpm deploy
 | `kakeibo:read` | 分類、ユーザー、資産、積立と積立プラン、取り込み明細と集計の照会 |
 | `kakeibo:drafts:write` | 確認待ち明細の編集・pendingの下書きの削除 |
 | `kakeibo:entries:post` | 信頼度95%超の自動確定・証跡で裏取りした内容の明示確定 |
-| `kakeibo:entries:write` | 確定済みの台帳明細を編集 |
+| `kakeibo:entries:write` | 確定済みの台帳明細の編集、家族共有の積立の登録・更新とプランの登録・終了 |
 | `kakeibo:import` | 確認待ちの取り込み元と明細の作成 |
 | `kakeibo:taxonomy:write` | カテゴリ・タグの作成、編集、削除/無効化。管理者のみ |
 | `kakeibo:assets:write` | 家族共有の金融資産の作成、編集、無効化 |
 | `kakeibo:tsumitate:write` | 家族共有の積立の登録・更新とプランの登録・終了 |
 | `offline_access` | 接続の継続利用 |
+
+積立の書き込みは `kakeibo:tsumitate:write` または `kakeibo:entries:write` のどちらかで許可する。積立の照会には `kakeibo:read` が必要。
 
 各ツールはスコープを検査し、分類変更では実行時点の管理者設定も確認する。許可ユーザーから外れたメールは既発行のMCPトークンでも拒否する。Accessの許可メールだけを削除してもOAuthの接続自体は残るため、利用停止時は`HOUSEHOLD_EMAILS`も更新する。接続のトークンは有効期間があり、更新・失効はOAuthライブラリが扱う。
 

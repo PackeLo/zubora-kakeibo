@@ -30,7 +30,7 @@ async function fixture() {
     const headers: Record<string, string> = { "Content-Type": "application/json" };
     if (email) Object.assign(headers, { "oai-authenticated-user-id": "sites-scoped-user", "oai-authenticated-user-email": email });
     const response = await connection.fetch(new Request(`${issuer}/mcp`, { method: "POST", headers, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) }), env);
-    return await response.json() as { result?: { isError?: boolean; structuredContent?: Record<string, unknown>; tools?: { name: string }[]; content?: unknown[] }; error?: { code: number } };
+    return await response.json() as { result?: { isError?: boolean; structuredContent?: Record<string, unknown>; tools?: { name: string; description?: string }[]; content?: unknown[] }; error?: { code: number } };
   }
   async function tool(name: string, args = {}) {
     const response = await call("tools/call", { name, arguments: args });
@@ -115,6 +115,10 @@ describe("Sites household connection", () => {
       "listTsumitate", "getMonthlyTsumitateSummary", "upsertTsumitate",
       "createTsumitatePlan", "listTsumitatePlans", "endTsumitatePlan", "recordTsumitatePurchases"
     ]));
+    for (const name of ["upsertTsumitate", "createTsumitatePlan", "endTsumitatePlan", "recordTsumitatePurchases"]) {
+      expect(result?.tools?.find((tool) => tool.name === name)?.description)
+        .toContain("kakeibo:tsumitate:write または kakeibo:entries:write のどちらかが必要。");
+    }
     const entry = await f.tool("upsertTsumitate", {
       date: "2026-11-04", kind: "金", name: "金 定時定額買付金", amount: 10000, source: "SBI証券 入出金明細",
       dedupeKey: "sites:gold:1", detection: "explicit", status: "confirmed"

@@ -7,6 +7,16 @@ import { supportedScopes } from "@back/adapters/auth/scopes";
 
 afterEach(() => vi.restoreAllMocks());
 
+const tsumitatePlan = { kind: "債券", namePattern: "米国国債", cadence: "隔月の予定", startMonth: "2026-08" };
+const tsumitatePurchase = {
+  date: "2026-11-05", name: "米国国債", accountSection: "外国債券", description: "買付",
+  amount: 25000, source: "約定履歴", dedupeKey: "scope:trade:1"
+};
+const tsumitateUpsert = {
+  date: "2026-11-10", kind: "投信", name: "ファンドA", amount: 1000, source: "約定履歴",
+  dedupeKey: "scope:upsert:1", detection: "recurring_inferred", status: "candidate"
+};
+
 async function data(client: Client, name: string, args: Record<string, unknown> = {}) {
   const result = await client.callTool({ name, arguments: args });
   expect(result.isError, JSON.stringify(result.content)).not.toBe(true);
@@ -53,16 +63,11 @@ describe("household MCP tools", () => {
     } finally { await client.close(); }
   });
 
-  it("requires the dedicated tsumitate write scope and validates inferred status and the requested period", async () => {
+  it("validates inferred tsumitate status and the requested period", async () => {
     const fixture = await oauthFixture();
     const readerToken = await fixture.login(["kakeibo:read", "kakeibo:import"]);
     const reader = await fixture.connect(readerToken.tokens.access_token);
-    const input = {
-      date: "2026-11-10", kind: "投信", name: "ファンドA", amount: 1000,
-      source: "約定履歴", dedupeKey: "test:1", detection: "recurring_inferred", status: "candidate"
-    };
     try {
-      await expect(reader.callTool({ name: "upsertTsumitate", arguments: input })).rejects.toThrow();
       expect((await reader.callTool({ name: "listTsumitate", arguments: { from: "2026-11-10" } })).isError).toBe(true);
       expect(await data(reader, "listTsumitate", { month: "2026-11" })).toEqual({ items: [] });
     } finally { await reader.close(); }
@@ -70,9 +75,8 @@ describe("household MCP tools", () => {
     const writerToken = await fixture.login(["kakeibo:tsumitate:write"]);
     const writer = await fixture.connect(writerToken.tokens.access_token);
     try {
-      await expect(writer.callTool({ name: "listTsumitate", arguments: { month: "2026-11" } })).rejects.toThrow();
       for (const invalid of [{ status: "confirmed" }, { month: "2026-12" }, { amount: 1.5 }]) {
-        const result = await writer.callTool({ name: "upsertTsumitate", arguments: { ...input, ...invalid } });
+        const result = await writer.callTool({ name: "upsertTsumitate", arguments: { ...tsumitateUpsert, ...invalid } });
         expect(result.isError).toBe(true);
       }
       expect(await fixture.repositories.tsumitate.list({ from: "2026-11-01", to: "2026-11-30" })).toEqual([]);
@@ -124,29 +128,62 @@ describe("household MCP tools", () => {
     } finally { await client.close(); }
   });
 
-  it("requires the corresponding read or write scope for plan operations and statement recording", async () => {
+  it("challenges all four tsumitate writes when neither write scope is granted", async () => {
     const fixture = await oauthFixture();
-    const plan = { kind: "債券", namePattern: "米国国債", cadence: "隔月の予定", startMonth: "2026-08" };
-    const readerToken = await fixture.login(["kakeibo:read"]);
-    const reader = await fixture.connect(readerToken.tokens.access_token);
+    const { tokens } = await fixture.login(["kakeibo:read"]);
+    const reader = await fixture.connect(tokens.access_token);
     try {
+      for (const [name, args] of Object.entries({
+        upsertTsumitate: tsumitateUpsert,
+        createTsumitatePlan: tsumitatePlan,
+        endTsumitatePlan: { id: "tsp_missing", endMonth: "2026-12" },
+        recordTsumitatePurchases: { records: [tsumitatePurchase] }
+      })) {
+        const response = await fixture.request("/mcp", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${tokens.access_token}`, "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } })
+        });
+        expect(response.status, name).toBe(403);
+        expect(response.headers.get("WWW-Authenticate")).toContain('error="insufficient_scope"');
+        expect(response.headers.get("WWW-Authenticate")).toContain('scope="kakeibo:tsumitate:write"');
+      }
+      expect(await data(reader, "listTsumitate", { month: "2026-11" })).toEqual({ items: [] });
+      expect(await data(reader, "getMonthlyTsumitateSummary", { month: "2026-11" })).toEqual({
+        status: "confirmed", kindTotals: [], nameTotals: []
+      });
       expect(await data(reader, "listTsumitatePlans")).toEqual({ items: [] });
-      await expect(reader.callTool({ name: "createTsumitatePlan", arguments: plan })).rejects.toThrow();
-      await expect(reader.callTool({ name: "endTsumitatePlan", arguments: { id: "missing", endMonth: "2026-12" } })).rejects.toThrow();
-      const records = [{
-        date: "2026-11-05", name: "米国国債", accountSection: "外国債券", description: "買付",
-        amount: 25000, source: "約定履歴", dedupeKey: "scope:trade:1"
-      }];
-      await expect(reader.callTool({ name: "recordTsumitatePurchases", arguments: { records } })).rejects.toThrow();
     } finally { await reader.close(); }
-    const writerToken = await fixture.login(["kakeibo:tsumitate:write"]);
-    const writer = await fixture.connect(writerToken.tokens.access_token);
+  });
+
+  it.each(["kakeibo:entries:write", "kakeibo:tsumitate:write"])("allows all four tsumitate writes with only %s", async (scope) => {
+    const fixture = await oauthFixture();
+    const { tokens } = await fixture.login([scope]);
+    const writer = await fixture.connect(tokens.access_token);
     try {
+      const { tools } = await writer.listTools();
+      for (const name of ["upsertTsumitate", "createTsumitatePlan", "endTsumitatePlan", "recordTsumitatePurchases"]) {
+        expect(tools.find((tool) => tool.name === name)?._meta?.securitySchemes).toEqual([
+          { type: "oauth2", scopes: ["kakeibo:tsumitate:write"] },
+          { type: "oauth2", scopes: ["kakeibo:entries:write"] }
+        ]);
+      }
+      await expect(writer.callTool({ name: "listTsumitate", arguments: { month: "2026-11" } })).rejects.toThrow();
+      await expect(writer.callTool({ name: "getMonthlyTsumitateSummary", arguments: { month: "2026-11" } })).rejects.toThrow();
       await expect(writer.callTool({ name: "listTsumitatePlans" })).rejects.toThrow();
+
+      expect(await data(writer, "upsertTsumitate", tsumitateUpsert)).toMatchObject({ dedupeKey: tsumitateUpsert.dedupeKey });
       expect((await writer.callTool({
-        name: "createTsumitatePlan", arguments: { ...plan, endMonth: "2026-07" }
+        name: "createTsumitatePlan", arguments: { ...tsumitatePlan, endMonth: "2026-07" }
       })).isError).toBe(true);
-      expect(await data(writer, "createTsumitatePlan", plan)).toMatchObject({ cadence: "隔月の予定" });
+      const plan = await data(writer, "createTsumitatePlan", tsumitatePlan);
+      expect(plan).toMatchObject({ cadence: "隔月の予定", status: "active" });
+      expect(await data(writer, "recordTsumitatePurchases", { records: [tsumitatePurchase] })).toMatchObject({
+        items: [{ dedupeKey: tsumitatePurchase.dedupeKey, detection: "declared_plan", status: "confirmed" }]
+      });
+      expect(await data(writer, "endTsumitatePlan", { id: plan.id, endMonth: "2026-12" })).toMatchObject({
+        id: plan.id, status: "ended", endMonth: "2026-12"
+      });
     } finally { await writer.close(); }
   });
 

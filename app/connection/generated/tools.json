@@ -3666,7 +3666,7 @@
     },
     {
       "name": "upsertTsumitate",
-      "description": "見回りで検知した積立1件を登録・更新する。同じ取引には同じdedupeKeyを使う。金額は正の最小通貨単位の整数。繰り返し推定はcandidateで登録する。確定分は候補の再取り込みで変更されない。",
+      "description": "見回りで検知した積立1件を登録・更新する。同じ取引には同じdedupeKeyを使う。金額は正の最小通貨単位の整数。繰り返し推定はcandidateで登録する。確定分は候補の再取り込みで変更されない。 kakeibo:tsumitate:write または kakeibo:entries:write のどちらかが必要。",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3881,7 +3881,7 @@
     },
     {
       "name": "createTsumitatePlan",
-      "description": "本人が開始を伝えた積立プランを家族共有で登録する。銘柄名またはコード、開始月、申告された周期を渡す。金額は任意。応答が不明な場合は再登録前に一覧を確認する。",
+      "description": "本人が開始を伝えた積立プランを家族共有で登録する。銘柄名またはコード、開始月、申告された周期を渡す。金額は任意。応答が不明な場合は再登録前に一覧を確認する。 kakeibo:tsumitate:write または kakeibo:entries:write のどちらかが必要。",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -4194,7 +4194,7 @@
     },
     {
       "name": "endTsumitatePlan",
-      "description": "本人が終了を伝えた積立プランを終了する。一覧で対象IDを確認し、終了月を指定する。保存済みの買付履歴は保持される。",
+      "description": "本人が終了を伝えた積立プランを終了する。一覧で対象IDを確認し、終了月を指定する。保存済みの買付履歴は保持される。 kakeibo:tsumitate:write または kakeibo:entries:write のどちらかが必要。",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -4321,7 +4321,7 @@
     },
     {
       "name": "recordTsumitatePurchases",
-      "description": "見回りで取得した最大20件の明細を有効な宣言プラン・摘要マーカー・繰り返しと照合し、積立を登録して保存結果を返す。同じ取引には同じdedupeKeyを使う。",
+      "description": "見回りで取得した最大20件の明細を有効な宣言プラン・摘要マーカー・繰り返しと照合し、積立を登録して保存結果を返す。同じ取引には同じdedupeKeyを使う。 kakeibo:tsumitate:write または kakeibo:entries:write のどちらかが必要。",
       "inputSchema": {
         "type": "object",
         "properties": {
